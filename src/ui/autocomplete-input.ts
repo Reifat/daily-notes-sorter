@@ -6,6 +6,8 @@ export class AutocompleteInput {
   private inputEl: HTMLInputElement;
   private onValueChange: (value: string) => void;
   private getSuggestions: () => string[];
+  private blurTimeoutId: number | null = null;
+  private disconnectObserver: MutationObserver | null = null;
 
   constructor(
     container: HTMLElement,
@@ -18,13 +20,14 @@ export class AutocompleteInput {
     this.getSuggestions = getSuggestions;
     this.suggestionsList = this.createSuggestionsList(container);
     this.attachEventListeners();
+    this.setupAutoCleanupOnDetach();
   }
 
   /**
    * Updates suggestion list if it's visible
    */
   public refresh(): void {
-    if (!this.suggestionsList.hasClass('hidden')) {
+    if (!this.suggestionsList.hasClass('dns-hidden')) {
       const query = this.inputEl.value.trim();
       if (query) {
         this.handleInput();
@@ -39,35 +42,58 @@ export class AutocompleteInput {
    * Checks if suggestion list is visible
    */
   public isVisible(): boolean {
-    return !this.suggestionsList.hasClass('hidden');
+    return !this.suggestionsList.hasClass('dns-hidden');
   }
 
   private createSuggestionsList(container: HTMLElement): HTMLElement {
     return container.createDiv({
-      cls: 'suggestions-list_1 hidden',
+      cls: 'dns-suggestions-list dns-hidden',
     });
   }
 
   private attachEventListeners(): void {
-    this.inputEl.addEventListener('input', () => {
-      this.handleInput();
-    });
-    this.inputEl.addEventListener('focus', () => {
-      this.handleFocus();
-    });
-    this.inputEl.addEventListener('blur', () => {
-      this.handleBlur();
-    });
-
-    // Recalculate height on window resize
-    window.addEventListener('resize', () => {
-      if (!this.suggestionsList.hasClass('hidden')) {
-        this.adjustListHeight();
-      }
-    });
+    this.inputEl.addEventListener('input', this.handleInput);
+    this.inputEl.addEventListener('focus', this.handleFocus);
+    this.inputEl.addEventListener('blur', this.handleBlur);
+    window.addEventListener('resize', this.handleResize);
   }
 
-  private handleInput(): void {
+  private setupAutoCleanupOnDetach(): void {
+    const rootNode = this.inputEl.ownerDocument.body;
+    this.disconnectObserver = new MutationObserver(() => {
+      if (!this.inputEl.isConnected) {
+        this.dispose();
+      }
+    });
+    this.disconnectObserver.observe(rootNode, { childList: true, subtree: true });
+  }
+
+  private dispose(): void {
+    if (!this.disconnectObserver) {
+      return;
+    }
+
+    this.inputEl.removeEventListener('input', this.handleInput);
+    this.inputEl.removeEventListener('focus', this.handleFocus);
+    this.inputEl.removeEventListener('blur', this.handleBlur);
+    window.removeEventListener('resize', this.handleResize);
+
+    if (this.blurTimeoutId !== null) {
+      window.clearTimeout(this.blurTimeoutId);
+      this.blurTimeoutId = null;
+    }
+
+    this.disconnectObserver.disconnect();
+    this.disconnectObserver = null;
+  }
+
+  private handleResize = (): void => {
+    if (!this.suggestionsList.hasClass('dns-hidden')) {
+      this.adjustListHeight();
+    }
+  };
+
+  private handleInput = (): void => {
     const query = this.inputEl.value.trim();
     this.suggestionsList.empty();
 
@@ -82,9 +108,9 @@ export class AutocompleteInput {
     } else {
       this.hideSuggestions();
     }
-  }
+  };
 
-  private handleFocus(): void {
+  private handleFocus = (): void => {
     if (this.inputEl.value.trim()) {
       const query = this.inputEl.value.trim();
       const filtered = this.filterSuggestions(query);
@@ -94,14 +120,18 @@ export class AutocompleteInput {
         this.showSuggestions(filtered);
       }
     }
-  }
+  };
 
-  private handleBlur(): void {
+  private handleBlur = (): void => {
     // Delay for handling click on suggestion
-    setTimeout(() => {
+    if (this.blurTimeoutId !== null) {
+      window.clearTimeout(this.blurTimeoutId);
+    }
+    this.blurTimeoutId = window.setTimeout(() => {
       this.hideSuggestions();
+      this.blurTimeoutId = null;
     }, 100);
-  }
+  };
 
   private filterSuggestions(query: string): string[] {
     const lowerQuery = query.toLowerCase();
@@ -112,7 +142,7 @@ export class AutocompleteInput {
   private showSuggestions(suggestions: string[]): void {
     // Always clear list before adding new elements
     this.suggestionsList.empty();
-    this.suggestionsList.removeClass('hidden');
+    this.suggestionsList.removeClass('dns-hidden');
 
     // Limit number of displayed suggestions for performance
     const maxSuggestions = 20;
@@ -132,7 +162,7 @@ export class AutocompleteInput {
     // Show message if there are more suggestions
     if (suggestions.length > maxSuggestions) {
       this.suggestionsList.createDiv({
-        cls: 'suggestion-item_1 suggestion-more',
+        cls: 'dns-suggestion-item dns-suggestion-more',
         text: `... and ${suggestions.length - maxSuggestions} more`,
       });
     }
@@ -149,7 +179,7 @@ export class AutocompleteInput {
    */
   private adjustListHeight(): void {
     // Check if list is visible
-    if (this.suggestionsList.hasClass('hidden')) {
+    if (this.suggestionsList.hasClass('dns-hidden')) {
       return;
     }
 
@@ -158,7 +188,7 @@ export class AutocompleteInput {
       '--suggestions-list-height': 'auto',
       '--suggestions-list-overflow': 'auto',
     });
-    this.suggestionsList.removeClass('no-scroll');
+    this.suggestionsList.removeClass('dns-no-scroll');
 
     // Get actual content height
     const contentHeight = this.suggestionsList.scrollHeight;
@@ -176,14 +206,14 @@ export class AutocompleteInput {
         '--suggestions-list-height': `${contentHeight}px`,
         '--suggestions-list-overflow': 'hidden',
       });
-      this.suggestionsList.addClass('no-scroll');
+      this.suggestionsList.addClass('dns-no-scroll');
     } else if (contentHeight > 0) {
       // Content doesn't fit, set maximum height with scrolling
       this.suggestionsList.setCssProps({
         '--suggestions-list-height': `${maxAllowedHeight}px`,
         '--suggestions-list-overflow': 'auto',
       });
-      this.suggestionsList.removeClass('no-scroll');
+      this.suggestionsList.removeClass('dns-no-scroll');
     }
   }
 
@@ -199,7 +229,7 @@ export class AutocompleteInput {
     }
 
     const item = this.suggestionsList.createDiv({
-      cls: 'suggestion-item_1',
+      cls: 'dns-suggestion-item',
       text: suggestion,
     });
 
@@ -211,6 +241,6 @@ export class AutocompleteInput {
   }
 
   private hideSuggestions(): void {
-    this.suggestionsList.addClass('hidden');
+    this.suggestionsList.addClass('dns-hidden');
   }
 }

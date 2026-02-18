@@ -46,22 +46,16 @@ export default class DailyNotesSorter extends Plugin {
     // Initialize UI for FileExplorer
     this.explorerUI = new ExplorerUI(this.app, this.fileExplorerUtils);
 
-    this.fileExplorerUtils
-      .waitForFileExplorer((fileExplorer) => {
-        this.fileExplorerUtils.patchFileExplorerFolder(fileExplorer);
-        this.explorerUI.initialize(fileExplorer);
-
-        // Apply sorting after plugin load
-        // Use a small delay to ensure the patch is applied
-        setTimeout(() => {
-          this.fileExplorerUtils.applySort();
-        }, 100);
-      })
-      .catch((err: unknown) => {
-        console.error('[DailyNotesSorter] Error initializing FileExplorer:', err);
-        // Note: We don't show a Notice here as the plugin might still work
-        // if FileExplorer loads later
-      });
+    void this.fileExplorerUtils.ensureFileExplorerInitialized((fileExplorer) => {
+      this.explorerUI.initialize(fileExplorer);
+    });
+    this.registerEvent(
+      this.app.workspace.on('layout-change', () => {
+        void this.fileExplorerUtils.ensureFileExplorerInitialized((fileExplorer) => {
+          this.explorerUI.initialize(fileExplorer);
+        });
+      }),
+    );
 
     this.addSettingTab(new SorterSettings(this.app, this));
   }

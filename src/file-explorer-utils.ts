@@ -14,6 +14,8 @@ export class FileExplorerUtils {
   private sorter: Sorter;
   private settings: { items: FolderItem[]; sortAscending?: boolean };
   private pluginInstance: { saveSettings: () => Promise<void> } | undefined; // Reference to plugin instance for saving settings
+  private fileExplorerInitialized = false;
+  private fileExplorerInitializationInProgress = false;
   public sortAscending: boolean = true; // Public for access from closure
 
   constructor(
@@ -102,10 +104,12 @@ export class FileExplorerUtils {
    * Gets FileExplorerView instance from workspace
    */
   getFileExplorer(): FileExplorerView | undefined {
-    const fileExplorer: FileExplorerView | undefined = this.app.workspace
-      .getLeavesOfType('file-explorer')
-      .first()?.view as unknown as FileExplorerView;
-    return fileExplorer;
+    const view = this.app.workspace.getLeavesOfType('file-explorer').first()?.view;
+    if (view && typeof (view as Partial<FileExplorerView>).requestSort === 'function') {
+      return view as FileExplorerView;
+    }
+
+    return undefined;
   }
 
   /**
@@ -125,16 +129,53 @@ export class FileExplorerUtils {
       const checkFileExplorer = (): void => {
         const fileExplorer = this.getFileExplorer();
         if (fileExplorer) {
-          clearInterval(timer);
+          window.clearInterval(timer);
           callback(fileExplorer);
           resolve();
         } else if (Date.now() - startTime > timeout) {
-          clearInterval(timer);
+          window.clearInterval(timer);
           reject(new Error('[FileExplorerUtils] FileExplorer was not loaded, reason is time up!'));
         }
       };
-      const timer = setInterval(checkFileExplorer, interval);
+      const timer = window.setInterval(checkFileExplorer, interval);
     });
+  }
+
+  async ensureFileExplorerInitialized(
+    onInitialized: (fileExplorer: FileExplorerView) => void,
+  ): Promise<void> {
+    if (this.fileExplorerInitialized || this.fileExplorerInitializationInProgress) {
+      return;
+    }
+
+    this.fileExplorerInitializationInProgress = true;
+    return this.waitForFileExplorer(
+      (fileExplorer) => {
+        if (this.fileExplorerInitialized) {
+          return;
+        }
+
+        this.patchFileExplorerFolder(fileExplorer);
+        onInitialized(fileExplorer);
+        this.fileExplorerInitialized = true;
+
+        // Use a small delay to ensure the patch is applied.
+        window.setTimeout(() => {
+          this.applySort();
+        }, 100);
+      },
+      100,
+      1500,
+    )
+      .catch(() => {
+        // File Explorer may still be deferred/not visible yet. We'll retry on next layout change.
+        console.debug(
+          "[FileExplorerUtils] File Explorer may still be deferred/not visible yet. We'll retry on next layout change.",
+        );
+      })
+      .finally(() => {
+        this.fileExplorerInitializationInProgress = false;
+      });
   }
 
   /**

@@ -154,7 +154,7 @@ export class SorterSettings extends PluginSettingTab {
     }
 
     const itemDiv = this.itemsContainer.createDiv({
-      cls: 'setting-item-custom-plugin',
+      cls: 'dns-setting-item',
     });
 
     const inputSetting = this.createInputSetting(itemDiv, item.path || '', index);
@@ -213,12 +213,12 @@ export class SorterSettings extends PluginSettingTab {
 
       if (inputEl) {
         if (!isValidPath) {
-          inputEl.addClass('input-error');
-          inputEl.removeClass('input-valid');
+          inputEl.addClass('dns-input-error');
+          inputEl.removeClass('dns-input-valid');
           isValid = false;
         } else {
-          inputEl.removeClass('input-error');
-          inputEl.addClass('input-valid');
+          inputEl.removeClass('dns-input-error');
+          inputEl.addClass('dns-input-valid');
         }
       } else {
         if (!isValidPath) {
@@ -239,11 +239,11 @@ export class SorterSettings extends PluginSettingTab {
 
     if (inputEl) {
       if (!isValid) {
-        inputEl.addClass('input-error');
-        inputEl.removeClass('input-valid');
+        inputEl.addClass('dns-input-error');
+        inputEl.removeClass('dns-input-valid');
       } else {
-        inputEl.removeClass('input-error');
-        inputEl.addClass('input-valid');
+        inputEl.removeClass('dns-input-error');
+        inputEl.addClass('dns-input-valid');
       }
     }
 
@@ -379,11 +379,11 @@ export class SorterSettings extends PluginSettingTab {
    */
   private renderApplyButton(container: HTMLElement): void {
     const buttonContainer = container.createDiv({
-      cls: 'apply-button-container',
+      cls: 'dns-apply-button-container',
     });
 
     const applyButton = buttonContainer.createEl('button', {
-      cls: 'apply-button',
+      cls: 'dns-apply-button',
       text: APPLY_BUTTON_TEXT,
     });
 
@@ -415,8 +415,8 @@ export class SorterSettings extends PluginSettingTab {
 
       // Remove all validation indicators after successful application
       this.inputElements.forEach((inputEl) => {
-        inputEl.removeClass('input-error');
-        inputEl.removeClass('input-valid');
+        inputEl.removeClass('dns-input-error');
+        inputEl.removeClass('dns-input-valid');
       });
 
       new Notice('Settings applied successfully!');

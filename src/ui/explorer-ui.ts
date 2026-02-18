@@ -37,10 +37,10 @@ export class ExplorerUI {
     );
 
     // Style the button using CSS class and custom color
-    setTimeout(() => {
+    window.setTimeout(() => {
       const button = fileExplorer.headerDom.navButtonsEl?.lastElementChild as HTMLElement | null;
       if (button) {
-        button.addClass('file-explorer-sort-button');
+        button.addClass('dns-file-explorer-sort-button');
         const svg = button.querySelector('svg') as {
           setCssProps?: (props: Record<string, string>) => void;
         } | null;
@@ -72,7 +72,7 @@ export class ExplorerUI {
 
       // Reopen FileExplorer leaves with saved state
       // Use setTimeout to ensure detach completes before reopening
-      setTimeout(() => {
+      window.setTimeout(() => {
         // Choose the view state to restore: use the first saved state
         const preferred = leavesData[0];
 
