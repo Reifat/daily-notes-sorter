@@ -14,7 +14,6 @@ enum SettingsLoadState {
 // Configuration constants
 const INPUT_PLACEHOLDER = 'Example: /folder/note';
 const INPUT_DESCRIPTION = 'Enter the path to the folder';
-const SETTINGS_TITLE = 'Daily notes sorter settings';
 const ADD_BUTTON_TEXT = 'Add item';
 const APPLY_BUTTON_TEXT = 'Apply settings';
 
@@ -105,15 +104,10 @@ export class SorterSettings extends PluginSettingTab {
       return;
     }
 
-    this.renderHeader(containerEl);
     this.itemsContainer = this.createItemsContainer(containerEl);
     this.renderItems();
     this.renderAddButton(containerEl);
     this.renderApplyButton(containerEl);
-  }
-
-  private renderHeader(container: HTMLElement): void {
-    new Setting(container).setName(SETTINGS_TITLE).setHeading();
   }
 
   private createItemsContainer(container: HTMLElement): HTMLElement {

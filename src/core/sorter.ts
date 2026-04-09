@@ -1,6 +1,20 @@
-import { TFile, Notice } from 'obsidian';
+import { TFile, Notice, moment } from 'obsidian';
 
 import type { TFolder, App } from 'obsidian';
+
+type ParsedMoment = {
+  isValid(): boolean;
+  year(): number;
+  date(): number;
+  month(): number;
+};
+
+type MomentParser = (
+  input: string,
+  formats: string[],
+  locale: string,
+  strict: boolean,
+) => ParsedMoment;
 
 class Data {
   day: number;
@@ -32,39 +46,48 @@ export class Sorter {
     this.app = app || null;
   }
   /**
-   * Maps textual month tokens to a month number (1-12).
-   * Supports English and Russian names and common abbreviations (with/without a trailing dot).
+   * Builds candidate moment formats for textual date parsing
+   * (full and abbreviated month names).
    */
-  private mapTextMonthToNumber(monthTokenRaw: string): number | undefined {
-    const token = monthTokenRaw.toLowerCase().replace(/\.$/, '');
-    const months: Record<string, number> = {
-      // English
-      january: 1,
-      jan: 1,
-      february: 2,
-      feb: 2,
-      march: 3,
-      mar: 3,
-      april: 4,
-      apr: 4,
-      may: 5,
-      june: 6,
-      jun: 6,
-      july: 7,
-      jul: 7,
-      august: 8,
-      aug: 8,
-      september: 9,
-      sep: 9,
-      sept: 9,
-      october: 10,
-      oct: 10,
-      november: 11,
-      nov: 11,
-      december: 12,
-      dec: 12,
+  private buildTextualFormats(order: Array<'y' | 'm' | 'd'>, expectedYearDigits: 2 | 4): string[] {
+    const yearToken = expectedYearDigits === 2 ? 'YY' : 'YYYY';
+    const fullMonthPattern: Record<'y' | 'm' | 'd', string> = {
+      y: yearToken,
+      m: 'MMMM',
+      d: 'D',
     };
-    return months[token];
+    const shortMonthPattern: Record<'y' | 'm' | 'd', string> = {
+      y: yearToken,
+      m: 'MMM',
+      d: 'D',
+    };
+
+    return [
+      order.map((p) => fullMonthPattern[p]).join(' '),
+      order.map((p) => shortMonthPattern[p]).join(' '),
+    ];
+  }
+
+  /**
+   * Normalizes first three date tokens from filename and strips trailing dot from month token
+   * so textual month abbreviations like "Jan." or "мар." can be parsed.
+   */
+  private normalizeTextualDatePrefix(
+    fileName: string,
+    order: Array<'y' | 'm' | 'd'>,
+  ): string | undefined {
+    const match = fileName.match(/^(\S+)\s+(\S+)\s+(\S+)/);
+    if (!match) {
+      return undefined;
+    }
+
+    const tokens = [match[1], match[2], match[3]];
+    const monthIndex = order.indexOf('m');
+    if (monthIndex >= 0) {
+      tokens[monthIndex] = tokens[monthIndex].replace(/\.$/, '');
+    }
+
+    return tokens.join(' ');
   }
 
   /**
@@ -76,7 +99,7 @@ export class Sorter {
    * - ['d','m','y'] → "DD Month YYYY"
    * - ['m','d','y'] → "Month DD YYYY"
    *
-   * Month can be in English or Russian, full or abbreviated (with/without dot).
+   * Month can be in English, full or abbreviated (with/without dot).
    * expectedYearDigits: 2 or 4. If 2, year will be expanded (00-49 -> 2000-2049, 50-99 -> 1950-1999).
    */
   private parseTextualDate(
@@ -84,77 +107,39 @@ export class Sorter {
     order: Array<'y' | 'm' | 'd'>,
     expectedYearDigits: 2 | 4,
   ): Data | undefined {
-    const monthWord = '([A-Za-zА-Яа-яЁё\\.]+)';
-    const dayNum = '(\\d{1,2})';
-    const yearPattern = expectedYearDigits === 2 ? '(\\d{2})' : '(\\d{4})';
-
-    // Build pattern according to order
-    const tokenToPattern: Record<'y' | 'm' | 'd', string> = {
-      y: yearPattern,
-      m: monthWord,
-      d: dayNum,
-    };
-    const parts = order.map((p) => tokenToPattern[p]);
-    const re = new RegExp(`^${parts[0]}\\s+${parts[1]}\\s+${parts[2]}`);
-
-    const match = fileName.match(re);
-    if (!match) {
+    const normalizedPrefix = this.normalizeTextualDatePrefix(fileName, order);
+    if (!normalizedPrefix) {
       return undefined;
     }
 
-    // match groups depend on order; map them using order
-    let dayStr = '';
-    let monthStr = '';
-    let yearStr = '';
+    const formats = this.buildTextualFormats(order, expectedYearDigits);
+    const locales = ['en'];
 
-    // The first capturing group index is 1
-    const g1 = match[1];
-    const g2 = match[2];
-    const g3 = match[3];
+    const parseMoment = moment as unknown as MomentParser;
 
-    order.forEach((part, idx) => {
-      const val = idx === 0 ? g1 : idx === 1 ? g2 : g3;
-      if (part === 'd') {
-        dayStr = val;
+    for (const locale of locales) {
+      const parsed = parseMoment(normalizedPrefix, formats, locale, true);
+      if (!parsed.isValid()) {
+        continue;
       }
-      if (part === 'm') {
-        monthStr = val;
+
+      // Keep original YY pivot behavior for backwards compatibility:
+      // 00-49 -> 2000-2049, 50-99 -> 1950-1999
+      let yearNum = parsed.year();
+      if (expectedYearDigits === 2) {
+        const tokens = normalizedPrefix.split(/\s+/);
+        const yearIndex = order.indexOf('y');
+        const yearToken = yearIndex >= 0 ? tokens[yearIndex] : undefined;
+        if (yearToken && /^\d{2}$/.test(yearToken)) {
+          const yy = Number(yearToken);
+          yearNum = yy < 50 ? 2000 + yy : 1900 + yy;
+        }
       }
-      if (part === 'y') {
-        yearStr = val;
-      }
-    });
 
-    // Convert textual month to number
-    const monthNum = this.mapTextMonthToNumber(monthStr);
-    if (!monthNum) {
-      return undefined;
+      return new Data(String(parsed.date()), String(parsed.month() + 1), String(yearNum));
     }
 
-    // If expected 4 digits but got 2, or vice versa, do not match
-    if (
-      (expectedYearDigits === 4 && yearStr.length !== 4) ||
-      (expectedYearDigits === 2 && yearStr.length !== 2)
-    ) {
-      return undefined;
-    }
-
-    // Expand 2-digit year if necessary
-    let yearNum = parseInt(yearStr, 10);
-    if (yearStr.length === 2) {
-      yearNum = yearNum < 50 ? 2000 + yearNum : 1900 + yearNum;
-    }
-
-    // Basic sanity checks for day/month bounds (not strict calendar validation)
-    const dayNumInt = parseInt(dayStr, 10);
-    if (dayNumInt < 1 || dayNumInt > 31) {
-      return undefined;
-    }
-    if (monthNum < 1 || monthNum > 12) {
-      return undefined;
-    }
-
-    return new Data(String(dayNumInt), String(monthNum), String(yearNum));
+    return undefined;
   }
   /**
    * Extracts date from file name according to specified format
