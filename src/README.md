@@ -267,7 +267,7 @@ Configuration:
   # Required for any install
   DEST_DIR=/absolute/path/to/YourVault/.obsidian/plugins/daily-notes-sorter
   # Required only for download-and-install mode
-  RELEASE_TAG=1.0.0
+  RELEASE_TAG=1.0.1
   ```
 
 Usage:

@@ -11,7 +11,7 @@ echo [info] Config: %CONFIG_FILE%
 if not exist "%CONFIG_FILE%" (
   echo [error] Config file not found: %CONFIG_FILE%
   echo Create it with lines like:
-  echo   RELEASE_TAG=1.0.0
+  echo   RELEASE_TAG=1.0.1
   echo   DEST_DIR=C:\path\to\Obsidian\.obsidian\plugins\daily-notes-sorter
   exit /b 1
 )

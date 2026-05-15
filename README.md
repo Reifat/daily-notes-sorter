@@ -66,7 +66,7 @@ Curious how it works in practice? In this short clip, you’ll see how to add a 
 3. From the unpacked archive, move `scripts/install/env-example/install-config.env` into the root of the plugin folder (next to `README.md`).
 4. Open `install-config.env` and set:
    - `DEST_DIR` — absolute path to your vault’s plugin folder, e.g. `/path/to/YourVault/.obsidian/plugins/daily-notes-sorter`
-   - `RELEASE_TAG` — the release tag you want to install (e.g. `1.0.0`)
+   - `RELEASE_TAG` — the release tag you want to install (e.g. `1.0.1`)
 5. Run the installer for your platform:
    - macOS: `bash scripts/install/install.sh` (make executable if needed: `chmod +x scripts/install/install.sh scripts/install/install.command`)
    - Windows: `scripts\install\install.bat`
