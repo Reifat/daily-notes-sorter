@@ -266,8 +266,8 @@ export class SorterSettings extends PluginSettingTab {
           text.inputEl,
           () => this.getFoldersFromVault(),
           (newValue: string) => {
+            text.setValue(newValue);
             this.plugin.settings.items[index].path = newValue;
-            // Real-time validation
             this.validateItem(index);
           },
         );

@@ -7,15 +7,19 @@ This document contains technical documentation for developers of the Daily Notes
 ### Project Structure
 
 ```
-src/
-├── main.ts                    # Main plugin file, entry point
-├── core/
-│   └── sorter.ts             # File sorting logic by date
-├── file-explorer-utils.ts    # Utilities for working with FileExplorer and patching
-└── ui/
-    ├── settings.ts            # Plugin settings interface
-    ├── explorer-ui.ts        # UI for file explorer (sort button)
-    └── autocomplete-input.ts  # Autocomplete component for path input
+.
+├── src/
+│   ├── main.ts                    # Main plugin file, entry point
+│   ├── core/
+│   │   └── sorter.ts             # File sorting logic by date
+│   ├── file-explorer-utils.ts    # Utilities for FileExplorer and patching
+│   └── ui/
+│       ├── settings.ts            # Plugin settings interface
+│       ├── explorer-ui.ts        # Sort button in file explorer
+│       └── autocomplete-input.ts # Autocomplete for path input
+└── tests/
+    ├── __mocks__/obsidian.ts     # Obsidian API mock (incl. moment) for Jest
+    └── sorter.test.ts            # Unit tests for sorting / date extraction
 ```
 
 ### Main Components
@@ -43,10 +47,10 @@ Class responsible for sorting logic:
 - `extractDate(fileName, dateFormat)` — extract date from file name
 - `sortFolder(folder, fileItems, ascending, dateFormat)` — sort files in folder
 
-**Supported formats:**
-- Regular expressions for each date format
-- Automatic conversion of two-digit year (YY) to four-digit
-- Format validation before parsing
+**Supported formats (from settings only: `YYYY-MM-DD`, `DD.MM.YYYY`, `DD.MM.YY`, `MM/DD/YYYY`):**
+- Strict numeric prefix: one repeated non-alphanumeric separator between digit groups.
+- If that fails, **textual fallback**: first three whitespace-separated tokens, same component order as the setting; month words resolved via `moment` using a fixed list `TEXTUAL_DATE_PARSE_LOCALES` (default `en` only) so synced vaults behave identically on every device; strict parsing avoids unknown strings becoming wrong dates.
+- Automatic conversion of two-digit year (YY) to four-digit where applicable.
 
 #### 3. `FileExplorerUtils` (file-explorer-utils.ts)
 Utilities for working with file explorer:
@@ -111,19 +115,26 @@ Autocomplete component:
 
 ## Technical Details
 
-### Dependencies
+### Dependencies (npm)
 
-- **obsidian** — Obsidian API for plugin development
-- **monkey-around** — library for method patching
-- **moment** — date handling (used for getting daily notes settings)
-- **typescript** — development language
+**Runtime / packaging (`dependencies`):**
+- **archiver** — release zip creation (`scripts/build.js`)
+- **monkey-around** — patching FileExplorer sort methods
+- **moment** — pinned to the same major/minor line Obsidian bundles; used by `Sorter` for textual month parsing (`moment` is imported from `obsidian` at runtime; the npm package keeps tests and tooling aligned)
+
+**Host (`peerDependencies`):**
+- **obsidian** `>=1.1.0` — must match `manifest.json` → `minAppVersion`
+
+**Development (`devDependencies`):**
+- **obsidian** `latest` — types and ESLint rules during development
+- **typescript**, **esbuild**, **eslint**, **prettier**, **jest**, **ts-jest**, **@types/***, **typescript-eslint**, **eslint-plugin-*** — build, lint, test
 
 ### Compatibility
 
-- **Minimum Obsidian version:** 0.15.0
-- **API version support:** 
-  - Obsidian < 1.6.0: patching via `createFolderDom()`
-  - Obsidian >= 1.6.0: patching via `getSortedFolderItems()`
+- **Minimum Obsidian version:** 1.1.0 (`minAppVersion` in `manifest.json`)
+- **API version support (FileExplorer sorting):**
+  - **Before 1.6.0:** patching `sort()` on the folder prototype
+  - **1.6.0 and later:** patching `getSortedFolderItems()`
 
 ### Settings Data Structure
 
@@ -141,7 +152,7 @@ interface FolderItem {
 
 ### Sorting Algorithm
 
-1. **Date extraction:** Plugin analyzes the beginning of file name and attempts to extract date according to specified format
+1. **Date extraction:** Plugin analyzes the **beginning** of the file name: first the strict numeric pattern for the folder’s date format, then optional textual fallback (see `Sorter` above)
 2. **File separation:** Files are separated into two groups:
    - Files with date (will be sorted by date)
    - Files without date (will be sorted by name)
@@ -204,7 +215,7 @@ npm run release
 ```
 
 What `release` does:
-- format → lint → build
+- format → lint → **test** → build
 - runs `node scripts/build.js Release`:
   - copies `main.js`, `manifest.json`, `styles.css` into `build/release/`
   - creates `<plugin-id>-<version>.zip` inside `build/release/`
@@ -218,8 +229,10 @@ What `release` does:
 - `npm run build`
   - Type-checks with `tsc` (no emit) and builds production bundle (`main.js`)
 - `npm run release`
-  - Runs: `format` → `lint` → `build` → `node scripts/build.js Release`
+  - Runs: `format` → `lint` → `test` → `build` → `node scripts/build.js Release`
   - Produces `<plugin-id>-<version>.zip` in `build/release/`
+- `npm run test`
+  - Jest unit tests (e.g. `tests/sorter.test.ts`); Obsidian is mocked via `tests/__mocks__/obsidian.ts`
 - `npm run lint`
   - ESLint over the repo. Fails on warnings (`--max-warnings=0`)
 - `npm run lint:fix`

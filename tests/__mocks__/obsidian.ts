@@ -1,4 +1,9 @@
 // Minimal runtime mock of Obsidian APIs that are used in src/core/sorter.ts
+import moment from 'moment';
+
+/** Same major dependency Obsidian bundles; needed for textual date fallbacks in tests. */
+export { moment };
+
 export class TFile {
   path: string;
   basename: string;

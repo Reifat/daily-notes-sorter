@@ -11,7 +11,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "release": "npm run format && npm run lint && npm run build && node scripts/build.js Release",
+    "release": "npm run format && npm run lint && npm run test && npm run build && node scripts/build.js Release",
     "install:release": "node scripts/install.js Release"
   },
   "keywords": [
@@ -25,18 +25,21 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "monkey-around": "^3.0.0"
+    "archiver": "^7.0.1",
+    "monkey-around": "^3.0.0",
+    "moment": "2.29.4"
+  },
+  "peerDependencies": {
+    "obsidian": ">=1.1.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@eslint/js": "^9.39.1",
     "@types/node": "^20.0.0",
-    "archiver": "^7.0.1",
-    "builtin-modules": "3.3.0",
     "esbuild": "^0.25.12",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-import-x": "~4.15.2",
     "eslint-plugin-obsidianmd": "^0.1.8",
     "eslint-plugin-unicorn": "^62.0.0",
     "jest": "^29.7.0",

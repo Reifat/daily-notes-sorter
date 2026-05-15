@@ -94,6 +94,40 @@ describe('Sorter.extractDate via private access', () => {
   });
 });
 
+describe('Sorter.extractDate edge cases (invalid numeric mimic & incomplete prefixes)', () => {
+  const sorter = new Sorter();
+  const callExtract = (name: string, fmt: string) =>
+    (sorter as unknown as { extractDate: (n: string, f: string) => unknown }).extractDate(
+      name,
+      fmt,
+    ) as unknown as { day: number; month: number; year: number } | undefined;
+
+  test('doubled whitespace between numeric tokens must not parse (DD.MM.YYYY)', () => {
+    expect(callExtract('15  01  2024', 'DD.MM.YYYY')).toBeUndefined();
+  });
+
+  test('doubled whitespace between numeric tokens must not parse (YYYY-MM-DD)', () => {
+    expect(callExtract('2024  01  15', 'YYYY-MM-DD')).toBeUndefined();
+  });
+
+  test('doubled whitespace between numeric tokens must not parse (MM/DD/YYYY)', () => {
+    expect(callExtract('01  15  2024', 'MM/DD/YYYY')).toBeUndefined();
+  });
+
+  test('single-space numeric remains valid (control — not an edge failure)', () => {
+    expect(callExtract('15 01 2024', 'DD.MM.YYYY')).toEqual({ day: 15, month: 1, year: 2024 });
+  });
+
+  test('fewer than three space-separated leading tokens — no textual fallback', () => {
+    expect(callExtract('15 August', 'DD.MM.YYYY')).toBeUndefined();
+    expect(callExtract('Aug 2024', 'MM/DD/YYYY')).toBeUndefined();
+  });
+
+  test('three tokens that are not a real calendar date stay undefined', () => {
+    expect(callExtract('Aug 2024 notes', 'MM/DD/YYYY')).toBeUndefined();
+  });
+});
+
 describe('Sorter.sortFolder', () => {
   const buildFolder = (children: Array<unknown>): TFolder => ({
     children,

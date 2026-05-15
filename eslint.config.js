@@ -140,7 +140,7 @@ RULE CATALOG (what and why) — with tiny examples
     Good: console.warn("…"); console.error("…"); console.debug("…");
 
 4) Imports hygiene
-  - import/order: Enforce grouped, alphabetized imports with blank lines between groups.
+  - import-x/order: Enforce grouped, alphabetized imports with blank lines between groups.
     Bad:
       import z from "z";
       import a from "a";
@@ -152,7 +152,7 @@ RULE CATALOG (what and why) — with tiny examples
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import obsidianmd from 'eslint-plugin-obsidianmd';
-import importPlugin from 'eslint-plugin-import';
+import importX from 'eslint-plugin-import-x';
 import unicorn from 'eslint-plugin-unicorn';
 import eslintConfigPrettier from 'eslint-config-prettier';
 
@@ -224,7 +224,7 @@ export default [
   // Obsidian rules for src TS
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
-    plugins: { obsidianmd, import: importPlugin },
+    plugins: { obsidianmd, 'import-x': importX },
     rules: {
       'obsidianmd/sample-names': 'off',
       'obsidianmd/prefer-file-manager-trash-file': 'error',
@@ -305,7 +305,7 @@ export default [
       curly: ['error', 'all'],
       'no-console': ['error', { allow: ['warn', 'error', 'debug'] }],
 
-      'import/order': [
+      'import-x/order': [
         'error',
         {
           groups: [

@@ -16,6 +16,13 @@ type MomentParser = (
   strict: boolean,
 ) => ParsedMoment;
 
+/**
+ * Locales for the optional “word month” fallback (e.g. `15 Aug 2024`), passed to `moment`.
+ * Fixed list — not the OS or Obsidian UI — so a synced vault behaves the same on every device.
+ * Add a key such as `'ru'` only if you always name files with that locale’s month words.
+ */
+const TEXTUAL_DATE_PARSE_LOCALES = ['en'] as const;
+
 class Data {
   day: number;
   month: number;
@@ -45,9 +52,10 @@ export class Sorter {
   constructor(app?: App) {
     this.app = app || null;
   }
+
   /**
-   * Builds candidate moment formats for textual date parsing
-   * (full and abbreviated month names).
+   * Builds two moment format strings (full month `MMMM`, then short `MMM`) with the same
+   * year/day tokens as the user’s setting (ISO / European / US order in `order`).
    */
   private buildTextualFormats(order: Array<'y' | 'm' | 'd'>, expectedYearDigits: 2 | 4): string[] {
     const yearToken = expectedYearDigits === 2 ? 'YY' : 'YYYY';
@@ -61,7 +69,6 @@ export class Sorter {
       m: 'MMM',
       d: 'D',
     };
-
     return [
       order.map((p) => fullMonthPattern[p]).join(' '),
       order.map((p) => shortMonthPattern[p]).join(' '),
@@ -69,12 +76,59 @@ export class Sorter {
   }
 
   /**
-   * Normalizes first three date tokens from filename and strips trailing dot from month token
-   * so textual month abbreviations like "Jan." or "мар." can be parsed.
+   * Resolves a month word to this locale’s full month name when it matches `localeData`
+   * exactly, or is the only unambiguous prefix of a full month (e.g. `Sept` → `September`).
+   * Keep `localeData` as one object: do not destructure `months` / `monthsShort` off it.
+   * `months()` and `monthsShort()` are parallel same-length lists from moment (12 months per locale).
+   */
+  private resolveMonthTokenForLocale(rawToken: string, locale: string): string | undefined {
+    const trimmed = rawToken.replace(/\.$/, '');
+    if (!trimmed) {
+      return undefined;
+    }
+
+    const localeData = moment.localeData(locale);
+    const longMonths = localeData.months();
+    const shortMonths = localeData.monthsShort();
+    const normalized = trimmed.toLowerCase();
+
+    for (let i = 0; i < longMonths.length; i++) {
+      if (
+        longMonths[i].toLowerCase() === normalized ||
+        shortMonths[i].toLowerCase() === normalized
+      ) {
+        return longMonths[i];
+      }
+    }
+
+    // Prefix disambiguation: require at least the shortest `monthsShort()` length so
+    // single-letter input is not treated as a month.
+    const minPrefixLength = Math.min(...shortMonths.map((name) => name.length));
+    if (normalized.length < minPrefixLength) {
+      return undefined;
+    }
+
+    let uniqueIndex = -1;
+    for (let i = 0; i < longMonths.length; i++) {
+      if (longMonths[i].toLowerCase().startsWith(normalized)) {
+        if (uniqueIndex >= 0) {
+          return undefined;
+        }
+        uniqueIndex = i;
+      }
+    }
+
+    return uniqueIndex >= 0 ? longMonths[uniqueIndex] : undefined;
+  }
+
+  /**
+   * Reads the first three whitespace-separated tokens at the start of the basename and
+   * normalizes the month piece (trailing dot removed; replaced by full name when resolvable).
    */
   private normalizeTextualDatePrefix(
     fileName: string,
     order: Array<'y' | 'm' | 'd'>,
+    locale: string,
   ): string | undefined {
     const match = fileName.match(/^(\S+)\s+(\S+)\s+(\S+)/);
     if (!match) {
@@ -84,40 +138,44 @@ export class Sorter {
     const tokens = [match[1], match[2], match[3]];
     const monthIndex = order.indexOf('m');
     if (monthIndex >= 0) {
-      tokens[monthIndex] = tokens[monthIndex].replace(/\.$/, '');
+      const rawMonth = tokens[monthIndex].replace(/\.$/, '');
+      const canonicalMonth = this.resolveMonthTokenForLocale(rawMonth, locale);
+      // No canonical form: keep the stripped token for moment. Strict parse then either
+      // accepts it (e.g. matches official `MMM`) or fails — we never invent a wrong calendar date.
+      tokens[monthIndex] = canonicalMonth ?? rawMonth;
     }
 
     return tokens.join(' ');
   }
 
   /**
-   * Attempts to parse a textual date at the beginning of the filename using spaces as separators
-   * and a specific component order.
+   * Parses a leading textual date: three space-separated tokens with the same field order as the
+   * active setting (numeric regex already failed).
    *
-   * Example supported variants depending on order:
-   * - ['y','m','d'] → "YYYY Month DD" (or "YY Month DD" for 2-digit year)
-   * - ['d','m','y'] → "DD Month YYYY"
-   * - ['m','d','y'] → "Month DD YYYY"
+   * Examples by `order`:
+   * - `['y','m','d']` → `YYYY Month DD` (or `YY Month DD` when the setting uses a 2-digit year)
+   * - `['d','m','y']` → `DD Month YYYY`
+   * - `['m','d','y']` → `Month DD YYYY`
    *
-   * Month can be in English, full or abbreviated (with/without dot).
-   * expectedYearDigits: 2 or 4. If 2, year will be expanded (00-49 -> 2000-2049, 50-99 -> 1950-1999).
+   * Month words are interpreted using {@link TEXTUAL_DATE_PARSE_LOCALES} (not OS / Obsidian UI).
+   * Parsing is strict in moment so invalid input does not become an arbitrary calendar date.
+   *
+   * `expectedYearDigits`: 2 or 4; for 2-digit years, expansion stays 00-49 → 2000-2049, 50-99 → 1950-1999.
    */
   private parseTextualDate(
     fileName: string,
     order: Array<'y' | 'm' | 'd'>,
     expectedYearDigits: 2 | 4,
   ): Data | undefined {
-    const normalizedPrefix = this.normalizeTextualDatePrefix(fileName, order);
-    if (!normalizedPrefix) {
-      return undefined;
-    }
-
     const formats = this.buildTextualFormats(order, expectedYearDigits);
-    const locales = ['en'];
-
     const parseMoment = moment as unknown as MomentParser;
 
-    for (const locale of locales) {
+    for (const locale of TEXTUAL_DATE_PARSE_LOCALES) {
+      const normalizedPrefix = this.normalizeTextualDatePrefix(fileName, order, locale);
+      if (!normalizedPrefix) {
+        continue;
+      }
+
       const parsed = parseMoment(normalizedPrefix, formats, locale, true);
       if (!parsed.isValid()) {
         continue;
@@ -141,6 +199,7 @@ export class Sorter {
 
     return undefined;
   }
+
   /**
    * Extracts date from file name according to specified format
    * Supported formats: YYYY-MM-DD, DD.MM.YYYY, DD.MM.YY, MM/DD/YYYY

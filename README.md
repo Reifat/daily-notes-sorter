@@ -2,6 +2,8 @@
 
 An Obsidian plugin that allows you to automatically sort daily notes by date in the file explorer.
 
+**Requires Obsidian 1.1.0 or newer** (see `manifest.json` → `minAppVersion`).
+
 ## Description
 
 Tired of your daily notes jumping out of order? When your note names consist of a date (for example, `15.01.2024`, `01/15/2024`), Obsidian’s file explorer often can’t sort them chronologically. Daily Notes Sorter understands popular regional date formats and keeps your notes exactly where you expect them—newest first or oldest first, on demand.
@@ -26,7 +28,8 @@ Curious how it works in practice? In this short clip, you’ll see how to add a 
   - `DD.MM.YYYY` (European format, e.g.: 15.01.2024)
   - `DD.MM.YY` (European short format, e.g.: 15.01.24)
   - `MM/DD/YYYY` (US format, e.g.: 01/15/2024)
-  - For numeric formats, the separator must be a single, uniform character that is not a letter or digit (space, dot, dash, underscore, etc.); only the order matters. Examples: `DD-MM-YYYY`, `DD MM YYYY`, `YYYY.MM.DD`, `MM-DD-YYYY`. Multiple or mixed separators (e.g., `15--01--2024`, `15-01_2024`) will not match. Textual formats remain unchanged (e.g., `Aug 15 2024`).
+  - For numeric formats, the separator must be a single, uniform character that is not a letter or digit (space, dot, dash, underscore, etc.); only the order matters. Examples: `DD-MM-YYYY`, `DD MM YYYY`, `YYYY.MM.DD`, `MM-DD-YYYY`. Multiple or mixed separators (e.g., `15--01--2024`, `15-01_2024`) will not match.
+  - If numeric pattern does not match, an optional **textual fallback** is tried: three space-separated tokens at the start of the file name in the **same** day/month/year order as the selected setting (e.g. `2024 Sept. 9`, `15 Aug 2024`). Month names follow a **fixed** locale list in the plugin (English by default), not your OS language, so behavior stays the same when the same vault is opened on different machines.
 
 ### 🔄 Sort Direction
 - Ascending sort (from old to new)

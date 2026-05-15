@@ -1,7 +1,7 @@
 /* eslint-env node */
 import esbuild from 'esbuild';
 import process from 'process';
-import builtins from 'builtin-modules';
+import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
@@ -86,7 +86,7 @@ const context = await esbuild.context({
     '@lezer/common',
     '@lezer/highlight',
     '@lezer/lr',
-    ...builtins,
+    ...builtinModules,
   ],
   format: 'cjs',
   target: 'es2018',

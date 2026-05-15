@@ -28,13 +28,7 @@ export class AutocompleteInput {
    */
   public refresh(): void {
     if (!this.suggestionsList.hasClass('dns-hidden')) {
-      const query = this.inputEl.value.trim();
-      if (query) {
-        this.handleInput();
-      } else {
-        // If query is empty but list is visible, update height
-        this.adjustListHeight();
-      }
+      this.handleInput();
     }
   }
 
@@ -96,13 +90,7 @@ export class AutocompleteInput {
   private handleInput = (): void => {
     const query = this.inputEl.value.trim();
     this.suggestionsList.empty();
-
-    if (!query) {
-      this.hideSuggestions();
-      return;
-    }
-
-    const filtered = this.filterSuggestions(query);
+    const filtered = this.suggestionsMatchingQuery(query);
     if (filtered.length > 0) {
       this.showSuggestions(filtered);
     } else {
@@ -111,14 +99,11 @@ export class AutocompleteInput {
   };
 
   private handleFocus = (): void => {
-    if (this.inputEl.value.trim()) {
-      const query = this.inputEl.value.trim();
-      const filtered = this.filterSuggestions(query);
-      if (filtered.length > 0) {
-        // Clear list before showing suggestions
-        this.suggestionsList.empty();
-        this.showSuggestions(filtered);
-      }
+    const query = this.inputEl.value.trim();
+    const filtered = this.suggestionsMatchingQuery(query);
+    if (filtered.length > 0) {
+      this.suggestionsList.empty();
+      this.showSuggestions(filtered);
     }
   };
 
@@ -133,9 +118,13 @@ export class AutocompleteInput {
     }, 100);
   };
 
-  private filterSuggestions(query: string): string[] {
-    const lowerQuery = query.toLowerCase();
+  /** Empty query → all folder paths (sorted); otherwise substring match (case-insensitive). */
+  private suggestionsMatchingQuery(query: string): string[] {
     const suggestions = this.getSuggestions();
+    if (!query) {
+      return [...suggestions].sort((a, b) => a.localeCompare(b));
+    }
+    const lowerQuery = query.toLowerCase();
     return suggestions.filter((s) => s.toLowerCase().includes(lowerQuery));
   }
 
@@ -233,11 +222,14 @@ export class AutocompleteInput {
       text: suggestion,
     });
 
-    item.onclick = () => {
+    // mousedown + preventDefault: blur on the input would otherwise run before click and
+    // Obsidian can revert the field from stale TextComponent state when a suggestion is picked.
+    item.addEventListener('mousedown', (evt: MouseEvent) => {
+      evt.preventDefault();
       this.inputEl.value = suggestion;
       this.onValueChange(suggestion);
       this.hideSuggestions();
-    };
+    });
   }
 
   private hideSuggestions(): void {
